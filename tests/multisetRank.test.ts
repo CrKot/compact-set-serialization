@@ -2,18 +2,33 @@ import { describe, expect, it } from "vitest";
 import { canonicalize } from "../src/bag.js";
 import { rankMultiset, unrankMultiset } from "../src/multisetRank.js";
 
-function bruteRanks(m: number, k: number): Map<string, bigint> {
-  const map = new Map<string, bigint>();
+/**
+ * Строит полный словарь rank для маленьких мультимножеств перебором.
+ *
+ * @param domainSize Размер тестового домена.
+ * @param itemCount Количество элементов в мультимножестве.
+ * @returns Map от сериализованного массива к его порядковому номеру.
+ */
+function bruteRanks(domainSize: number, itemCount: number): Map<string, bigint> {
+  const ranks = new Map<string, bigint>();
   let rank = 0n;
-  const walk = (prefix: number[], start: number) => {
-    if (prefix.length === k) {
-      map.set(prefix.join(","), rank++);
+  /**
+   * Рекурсивно перебирает неубывающие префиксы мультимножества.
+   *
+   * @param prefix Уже выбранные значения.
+   * @param start Минимальное значение для следующей позиции.
+   */
+  const walk = (prefix: number[], start: number): void => {
+    if (prefix.length === itemCount) {
+      ranks.set(prefix.join(","), rank++);
       return;
     }
-    for (let v = start; v <= m; v++) walk([...prefix, v], v);
+    for (let value = start; value <= domainSize; value++) {
+      walk([...prefix, value], value);
+    }
   };
   walk([], 1);
-  return map;
+  return ranks;
 }
 
 describe("multisetRank", () => {
@@ -32,10 +47,10 @@ describe("multisetRank", () => {
       [1, 2, 3, 4, 5],
       [1, 1, 2, 3, 300],
     ];
-    for (const nums of samples) {
-      const sorted = canonicalize(nums);
-      const r = rankMultiset(sorted);
-      expect(unrankMultiset(sorted.length, r)).toEqual(sorted);
+    for (const numbers of samples) {
+      const sorted = canonicalize(numbers);
+      const rank = rankMultiset(sorted);
+      expect(unrankMultiset(sorted.length, rank)).toEqual(sorted);
     }
   });
 });

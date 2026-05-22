@@ -2,52 +2,74 @@
 const ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const DECODE = new Int16Array(128).fill(-1);
-for (let i = 0; i < ALPHABET.length; i++) DECODE[ALPHABET.charCodeAt(i)] = i;
+for (let alphabetIndex = 0; alphabetIndex < ALPHABET.length; alphabetIndex++) {
+  DECODE[ALPHABET.charCodeAt(alphabetIndex)] = alphabetIndex;
+}
 
+/**
+ * Кодирует байты в печатную ASCII-строку с base64-подобным алфавитом.
+ *
+ * @param bytes Исходный бинарный payload.
+ * @returns ASCII-строка, пригодная для включения после символа формата.
+ */
 export function bytesToAscii(bytes: Uint8Array): string {
   if (bytes.length === 0) return "";
-  let out = "";
-  let i = 0;
-  while (i < bytes.length) {
-    const b0 = bytes[i++] ?? 0;
-    const b1 = bytes[i++] ?? 0;
-    const b2 = bytes[i++] ?? 0;
-    const n = (b0 << 16) | (b1 << 8) | b2;
-    const pad = i - bytes.length;
-    out += ALPHABET[(n >> 18) & 63];
-    out += ALPHABET[(n >> 12) & 63];
-    out += pad >= 2 ? "=" : ALPHABET[(n >> 6) & 63];
-    out += pad >= 1 ? "=" : ALPHABET[n & 63];
+  let encoded = "";
+  let byteIndex = 0;
+  while (byteIndex < bytes.length) {
+    const firstByte = bytes[byteIndex++] ?? 0;
+    const secondByte = bytes[byteIndex++] ?? 0;
+    const thirdByte = bytes[byteIndex++] ?? 0;
+    const packedBlock = (firstByte << 16) | (secondByte << 8) | thirdByte;
+    const paddingCount = byteIndex - bytes.length;
+    encoded += ALPHABET[(packedBlock >> 18) & 63];
+    encoded += ALPHABET[(packedBlock >> 12) & 63];
+    encoded += paddingCount >= 2 ? "=" : ALPHABET[(packedBlock >> 6) & 63];
+    encoded += paddingCount >= 1 ? "=" : ALPHABET[packedBlock & 63];
   }
-  return out;
+  return encoded;
 }
 
-export function asciiToBytes(s: string): Uint8Array {
-  const clean = s.replace(/=+$/, "");
-  if (clean.length === 0) return new Uint8Array(0);
-  const byteLen = Math.floor((clean.length * 3) / 4);
-  const out = new Uint8Array(byteLen);
-  let oi = 0;
-  let buf = 0;
-  let bits = 0;
-  for (const ch of clean) {
-    const code = ch.charCodeAt(0);
-    if (code > 127) throw new Error(`Non-ASCII character: ${ch}`);
-    const v = DECODE[code];
-    if (v < 0) throw new Error(`Invalid base64 character: ${ch}`);
-    buf = (buf << 6) | v;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      out[oi++] = (buf >> bits) & 0xff;
+/**
+ * Декодирует строку, созданную {@link bytesToAscii}, обратно в байты.
+ *
+ * @param encoded ASCII-строка без символа формата.
+ * @returns Восстановленный бинарный payload.
+ * @throws Error если строка содержит non-ASCII или символ вне алфавита.
+ */
+export function asciiToBytes(encoded: string): Uint8Array {
+  const cleanEncoded = encoded.replace(/=+$/, "");
+  if (cleanEncoded.length === 0) return new Uint8Array(0);
+  const byteLength = Math.floor((cleanEncoded.length * 3) / 4);
+  const bytes = new Uint8Array(byteLength);
+  let outputIndex = 0;
+  let bitBuffer = 0;
+  let bufferedBits = 0;
+  for (const character of cleanEncoded) {
+    const code = character.charCodeAt(0);
+    if (code > 127) throw new Error(`Non-ASCII character: ${character}`);
+    const decodedValue = DECODE[code];
+    if (decodedValue < 0)
+      throw new Error(`Invalid base64 character: ${character}`);
+    bitBuffer = (bitBuffer << 6) | decodedValue;
+    bufferedBits += 6;
+    if (bufferedBits >= 8) {
+      bufferedBits -= 8;
+      bytes[outputIndex++] = (bitBuffer >> bufferedBits) & 0xff;
     }
   }
-  return oi === byteLen ? out : out.subarray(0, oi);
+  return outputIndex === byteLength ? bytes : bytes.subarray(0, outputIndex);
 }
 
-export function isAsciiOnly(s: string): boolean {
-  for (let i = 0; i < s.length; i++) {
-    if (s.charCodeAt(i) > 127) return false;
+/**
+ * Проверяет, что строка состоит только из ASCII-символов.
+ *
+ * @param value Проверяемая строка.
+ * @returns `true`, если все коды символов не больше 127.
+ */
+export function isAsciiOnly(value: string): boolean {
+  for (let charIndex = 0; charIndex < value.length; charIndex++) {
+    if (value.charCodeAt(charIndex) > 127) return false;
   }
   return true;
 }

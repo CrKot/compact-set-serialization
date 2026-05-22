@@ -6,9 +6,9 @@ import { randomBag } from "./fixtures.js";
 
 describe("property", () => {
   it("10_000 random bags with n >= 50", () => {
-    for (let i = 0; i < 10_000; i++) {
-      const n = 50 + (i % 951);
-      const bag = randomBag(n, i + 1000);
+    for (let caseIndex = 0; caseIndex < 10_000; caseIndex++) {
+      const itemCount = 50 + (caseIndex % 951);
+      const bag = randomBag(itemCount, caseIndex + 1000);
       const compact = serialize(bag);
       const naive = naiveSerialize(bag);
       expect(sameBag(bag, deserialize(compact))).toBe(true);

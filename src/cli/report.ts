@@ -9,17 +9,17 @@ const outPath = join(root, "artifacts/compression-report.md");
 
 const rows = buildReport(FIXTURES);
 
-for (const r of rows) {
-  if (r.strict && r.ratio < 2) {
-    throw new Error(`Strict case ${r.label} failed: ratio ${r.ratio}`);
+for (const row of rows) {
+  if (row.strict && row.ratio < 2) {
+    throw new Error(`Strict case ${row.label} failed: ratio ${row.ratio}`);
   }
 }
 
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, formatMarkdownTable(rows), "utf8");
 console.log(`Wrote ${outPath}`);
-for (const r of rows) {
+for (const row of rows) {
   console.log(
-    `${r.label}: ${r.naiveLen} -> ${r.compactLen} (${r.ratio.toFixed(2)}x) strict=${r.strict}`,
+    `${row.label}: ${row.naiveLen} -> ${row.compactLen} (${row.ratio.toFixed(2)}x) strict=${row.strict}`,
   );
 }

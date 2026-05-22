@@ -3,27 +3,40 @@ import { FormatId, MAX_VALUE, MIN_VALUE } from "../constants.js";
 import { asciiToBytes, bytesToAscii } from "../asciiCodec.js";
 import { countNonZero } from "../bag.js";
 
+/**
+ * Кодирует bag, состоящий из одного повторяющегося значения.
+ *
+ * @param frequencies Частоты значений `1..300`.
+ * @param itemCount Общее количество элементов.
+ * @returns ASCII-строка формата или `null`, если значений больше одного.
+ */
 export function tryEncodeSingleValue(
-  freq: Uint16Array,
-  n: number,
+  frequencies: Uint16Array,
+  itemCount: number,
 ): string | null {
-  if (countNonZero(freq) !== 1) return null;
+  if (countNonZero(frequencies) !== 1) return null;
   let value = MIN_VALUE;
-  for (let v = MIN_VALUE; v <= MAX_VALUE; v++) {
-    if (freq[v]! > 0) {
-      value = v;
+  for (let candidateValue = MIN_VALUE; candidateValue <= MAX_VALUE; candidateValue++) {
+    if (frequencies[candidateValue]! > 0) {
+      value = candidateValue;
       break;
     }
   }
-  const buf = new Uint8Array(4);
-  writeUint16LE(buf, 0, value);
-  writeUint16LE(buf, 2, n);
-  return FormatId.SINGLE_VALUE + bytesToAscii(buf);
+  const buffer = new Uint8Array(4);
+  writeUint16LE(buffer, 0, value);
+  writeUint16LE(buffer, 2, itemCount);
+  return FormatId.SINGLE_VALUE + bytesToAscii(buffer);
 }
 
+/**
+ * Декодирует формат одного повторяющегося значения.
+ *
+ * @param rest Строка без символа `SINGLE_VALUE`.
+ * @returns Массив из `n` одинаковых значений.
+ */
 export function decodeSingleValueFromAscii(rest: string): number[] {
-  const buf = asciiToBytes(rest);
-  const value = readUint16LE(buf, 0);
-  const n = readUint16LE(buf, 2);
-  return Array.from({ length: n }, () => value);
+  const buffer = asciiToBytes(rest);
+  const value = readUint16LE(buffer, 0);
+  const itemCount = readUint16LE(buffer, 2);
+  return Array.from({ length: itemCount }, () => value);
 }

@@ -25,62 +25,84 @@ import {
 } from "./formats/sortedPacked.js";
 import { FormatId } from "./constants.js";
 
+/**
+ * Собирает все применимые варианты компактного кодирования для одного bag.
+ *
+ * @param sorted Отсортированный вход.
+ * @param frequencies Частоты значений.
+ * @param itemCount Количество элементов.
+ * @returns Непустой список кандидатов сериализации.
+ */
 function collectCandidates(
   sorted: number[],
-  freq: Uint16Array,
-  n: number,
+  frequencies: Uint16Array,
+  itemCount: number,
 ): string[] {
-  const out: string[] = [];
-  const uniform = tryEncodeUniform(freq, n);
-  if (uniform) out.push(uniform);
-  const single = tryEncodeSingleValue(freq, n);
-  if (single) out.push(single);
-  const comb = tryEncodeCombinatorial(sorted, freq);
-  if (comb) out.push(comb);
-  out.push(encodeSortedPacked(sorted));
-  out.push(encodeFreqPacked(freq, n));
-  // Multiset rank is O(n) bigint work — only for smaller n; large n uses freq dense/sparse
-  if (n <= 200) {
-    out.push(encodeMultisetRank(sorted));
+  const candidates: string[] = [];
+  const uniform = tryEncodeUniform(frequencies, itemCount);
+  if (uniform) candidates.push(uniform);
+  const single = tryEncodeSingleValue(frequencies, itemCount);
+  if (single) candidates.push(single);
+  const combinatorial = tryEncodeCombinatorial(sorted, frequencies);
+  if (combinatorial) candidates.push(combinatorial);
+  candidates.push(encodeSortedPacked(sorted));
+  candidates.push(encodeFreqPacked(frequencies, itemCount));
+  // Multiset rank is linear bigint work; large inputs use freq dense/sparse.
+  if (itemCount <= 200) {
+    candidates.push(encodeMultisetRank(sorted));
   }
-  return out;
+  return candidates;
 }
 
-export function serialize(nums: number[]): string {
-  validateInput(nums);
-  const sorted = canonicalize(nums);
-  const freq = buildFreq(sorted);
-  const n = sorted.length;
-  const naiveLen = naiveLength(nums);
+/**
+ * Сериализует bag чисел `1..300` в компактную ASCII-строку.
+ *
+ * @param numbers Исходный массив длиной `5..1000`.
+ * @returns Самая короткая строка среди доступных доменных форматов.
+ * @throws Error если вход не проходит ограничения или strict-сжатие нарушено.
+ */
+export function serialize(numbers: number[]): string {
+  validateInput(numbers);
+  const sorted = canonicalize(numbers);
+  const frequencies = buildFreq(sorted);
+  const itemCount = sorted.length;
+  const naiveLengthValue = naiveLength(numbers);
 
-  const candidates = collectCandidates(sorted, freq, n);
+  const candidates = collectCandidates(sorted, frequencies, itemCount);
   let best = candidates[0]!;
-  for (const c of candidates) {
-    if (c.length < best.length) best = c;
+  for (const candidate of candidates) {
+    if (candidate.length < best.length) best = candidate;
   }
 
-  assertCompression(naiveLen, best.length, n);
+  assertCompression(naiveLengthValue, best.length, itemCount);
   return best;
 }
 
-export function deserialize(s: string): number[] {
-  if (s.length === 0) throw new Error("Empty serialized string");
-  const id = s[0]!;
-  const rest = s.slice(1);
-  switch (id) {
+/**
+ * Десериализует строку, созданную {@link serialize}, обратно в отсортированный bag.
+ *
+ * @param serialized Компактная ASCII-строка с символом формата.
+ * @returns Отсортированный массив с исходными кратностями.
+ * @throws Error если строка пустая или содержит неизвестный формат.
+ */
+export function deserialize(serialized: string): number[] {
+  if (serialized.length === 0) throw new Error("Empty serialized string");
+  const formatId = serialized[0]!;
+  const payload = serialized.slice(1);
+  switch (formatId) {
     case FormatId.FREQ_PACKED:
-      return decodeFreqPackedFromAscii(rest);
+      return decodeFreqPackedFromAscii(payload);
     case FormatId.COMBINATORIAL:
-      return decodeCombinatorialFromAscii(rest);
+      return decodeCombinatorialFromAscii(payload);
     case FormatId.UNIFORM_COUNT:
-      return decodeUniformFromAscii(rest);
+      return decodeUniformFromAscii(payload);
     case FormatId.MULTISET_RANK:
-      return decodeMultisetRankFromAscii(rest);
+      return decodeMultisetRankFromAscii(payload);
     case FormatId.SINGLE_VALUE:
-      return decodeSingleValueFromAscii(rest);
+      return decodeSingleValueFromAscii(payload);
     case FormatId.SORTED_PACKED:
-      return decodeSortedPackedFromAscii(rest);
+      return decodeSortedPackedFromAscii(payload);
     default:
-      throw new Error(`Unknown format id: ${id}`);
+      throw new Error(`Unknown format id: ${formatId}`);
   }
 }

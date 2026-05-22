@@ -2,29 +2,58 @@ const MAX_N = 1305;
 
 const binom: bigint[][] = [];
 
-function ensureRow(n: number): void {
-  if (n < 0 || n >= MAX_N) throw new Error(`n out of range: ${n}`);
-  if (binom[n] !== undefined) return;
-  if (n === 0) {
+/**
+ * Гарантирует, что строка треугольника Паскаля для заданного размера построена.
+ *
+ * @param rowIndex Индекс строки биномиальной таблицы.
+ * @throws Error если индекс выходит за предвычисляемый диапазон.
+ */
+function ensureRow(rowIndex: number): void {
+  if (rowIndex < 0 || rowIndex >= MAX_N)
+    throw new Error(`n out of range: ${rowIndex}`);
+  if (binom[rowIndex] !== undefined) return;
+  if (rowIndex === 0) {
     binom[0] = [1n];
     return;
   }
-  ensureRow(n - 1);
-  const prev = binom[n - 1]!;
+  ensureRow(rowIndex - 1);
+  const previousRow = binom[rowIndex - 1]!;
   const row: bigint[] = [1n];
-  for (let k = 1; k <= n; k++) {
-    row[k] = (prev[k] ?? 0n) + (prev[k - 1] ?? 0n);
+  for (let columnIndex = 1; columnIndex <= rowIndex; columnIndex++) {
+    row[columnIndex] =
+      (previousRow[columnIndex] ?? 0n) + (previousRow[columnIndex - 1] ?? 0n);
   }
-  binom[n] = row;
+  binom[rowIndex] = row;
 }
 
-export function C(n: number, k: number): bigint {
-  if (k < 0 || k > n || n < 0) return 0n;
-  if (n >= MAX_N) throw new Error(`n too large for binomial table: ${n}`);
-  ensureRow(n);
-  return binom[n]![k] ?? 0n;
+/**
+ * Возвращает биномиальный коэффициент C(rowIndex, chooseCount).
+ *
+ * @param rowIndex Верхний аргумент биномиального коэффициента.
+ * @param chooseCount Нижний аргумент биномиального коэффициента.
+ * @returns Значение коэффициента как `bigint`; невозможные сочетания дают `0n`.
+ */
+export function binomialCoefficient(
+  rowIndex: number,
+  chooseCount: number,
+): bigint {
+  if (chooseCount < 0 || chooseCount > rowIndex || rowIndex < 0) return 0n;
+  if (rowIndex >= MAX_N)
+    throw new Error(`n too large for binomial table: ${rowIndex}`);
+  ensureRow(rowIndex);
+  return binom[rowIndex]![chooseCount] ?? 0n;
 }
 
-export function maxMultisetRank(n: number, m: number = 300): bigint {
-  return C(n + m - 1, n);
+/**
+ * Считает количество возможных мультимножеств для заданной длины и размера домена.
+ *
+ * @param itemCount Количество элементов в bag.
+ * @param domainSize Количество допустимых значений.
+ * @returns Верхняя граница rank-пространства.
+ */
+export function maxMultisetRank(
+  itemCount: number,
+  domainSize: number = 300,
+): bigint {
+  return binomialCoefficient(itemCount + domainSize - 1, itemCount);
 }

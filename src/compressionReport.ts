@@ -18,6 +18,12 @@ export type ReportCase = {
   strict: boolean;
 };
 
+/**
+ * Строит строки отчёта с эталонной и компактной сериализацией.
+ *
+ * @param cases Набор именованных тестовых кейсов.
+ * @returns Строки отчёта с длинами и ratio.
+ */
 export function buildReport(cases: ReportCase[]): CompressionRow[] {
   return cases.map(({ label, input, strict }) => {
     const naive = naiveSerialize(input);
@@ -36,11 +42,24 @@ export function buildReport(cases: ReportCase[]): CompressionRow[] {
   });
 }
 
-function preview(s: string, max = 48): string {
-  if (s.length <= max) return s;
-  return `${s.slice(0, max)}…`;
+/**
+ * Обрезает длинную строку для человекочитаемого markdown-отчёта.
+ *
+ * @param value Исходная строка.
+ * @param maxLength Максимальная длина preview.
+ * @returns Исходная строка или укороченная версия с многоточием.
+ */
+function preview(value: string, maxLength = 48): string {
+  if (value.length <= maxLength) return value;
+  return `${value.slice(0, maxLength)}…`;
 }
 
+/**
+ * Форматирует строки отчёта в markdown-таблицу и подробные preview-блоки.
+ *
+ * @param rows Строки отчёта.
+ * @returns Markdown-документ.
+ */
 export function formatMarkdownTable(rows: CompressionRow[]): string {
   const lines = [
     "# Compression report",
@@ -48,21 +67,21 @@ export function formatMarkdownTable(rows: CompressionRow[]): string {
     "| Label | Naive len | Compact len | Ratio | Strict |",
     "|-------|-----------|-------------|-------|--------|",
   ];
-  for (const r of rows) {
+  for (const row of rows) {
     lines.push(
-      `| ${r.label} | ${r.naiveLen} | ${r.compactLen} | ${r.ratio.toFixed(2)} | ${r.strict} |`,
+      `| ${row.label} | ${row.naiveLen} | ${row.compactLen} | ${row.ratio.toFixed(2)} | ${row.strict} |`,
     );
   }
   lines.push("");
-  for (const r of rows) {
+  for (const row of rows) {
     lines.push(
-      `## ${r.label}`,
+      `## ${row.label}`,
       "",
-      `**Naive:** \`${preview(r.naive)}\``,
+      `**Naive:** \`${preview(row.naive)}\``,
       "",
-      `**Compact:** \`${preview(r.compact)}\``,
+      `**Compact:** \`${preview(row.compact)}\``,
       "",
-      `**Ratio:** ${r.ratio.toFixed(2)}`,
+      `**Ratio:** ${row.ratio.toFixed(2)}`,
       "",
     );
   }

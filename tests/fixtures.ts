@@ -4,37 +4,70 @@ export type FixtureCase = {
   strict: boolean;
 };
 
+/**
+ * Создаёт детерминированный генератор псевдослучайных чисел Mulberry32.
+ *
+ * @param seed Начальное значение генератора.
+ * @returns Функция, возвращающая число в диапазоне `[0, 1)`.
+ */
 export function mulberry32(seed: number): () => number {
   return () => {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let mixedValue = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixedValue =
+      (mixedValue + Math.imul(mixedValue ^ (mixedValue >>> 7), 61 | mixedValue)) ^
+      mixedValue;
+    return ((mixedValue ^ (mixedValue >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-export function randomBag(n: number, seed: number): number[] {
-  const rnd = mulberry32(seed);
-  return Array.from({ length: n }, () => 1 + Math.floor(rnd() * 300));
+/**
+ * Генерирует детерминированный случайный bag из значений `1..300`.
+ *
+ * @param itemCount Количество элементов.
+ * @param seed Seed генератора.
+ * @returns Массив случайных значений.
+ */
+export function randomBag(itemCount: number, seed: number): number[] {
+  const random = mulberry32(seed);
+  return Array.from({ length: itemCount }, () => 1 + Math.floor(random() * 300));
 }
 
+/**
+ * Строит граничный кейс, где каждое значение `1..300` встречается три раза.
+ *
+ * @returns Массив длиной 900.
+ */
 export function buildTriple900(): number[] {
-  const out: number[] = [];
-  for (let v = 1; v <= 300; v++) for (let i = 0; i < 3; i++) out.push(v);
-  return out;
+  const output: number[] = [];
+  for (let value = 1; value <= 300; value++) {
+    for (let occurrenceIndex = 0; occurrenceIndex < 3; occurrenceIndex++) {
+      output.push(value);
+    }
+  }
+  return output;
 }
 
+/**
+ * Генерирует bag из заданного диапазона значений.
+ *
+ * @param itemCount Количество элементов.
+ * @param lowerBound Нижняя граница диапазона.
+ * @param upperBound Верхняя граница диапазона.
+ * @param seed Seed генератора.
+ * @returns Массив значений внутри диапазона.
+ */
 export function buildAllFromRange(
-  n: number,
-  lo: number,
-  hi: number,
+  itemCount: number,
+  lowerBound: number,
+  upperBound: number,
   seed: number,
 ): number[] {
-  const rnd = mulberry32(seed);
+  const random = mulberry32(seed);
   return Array.from(
-    { length: n },
-    () => lo + Math.floor(rnd() * (hi - lo + 1)),
+    { length: itemCount },
+    () => lowerBound + Math.floor(random() * (upperBound - lowerBound + 1)),
   );
 }
 

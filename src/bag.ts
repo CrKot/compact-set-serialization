@@ -1,43 +1,92 @@
 import { MAX_VALUE, MIN_VALUE } from "./constants.js";
 
-export function canonicalize(nums: number[]): number[] {
-  return [...nums].sort((a, b) => a - b);
+/**
+ * Возвращает канонический порядок bag: числа отсортированы по возрастанию.
+ *
+ * @param numbers Исходный массив чисел.
+ * @returns Новый отсортированный массив без изменения исходного.
+ */
+export function canonicalize(numbers: number[]): number[] {
+  return [...numbers].sort((leftValue, rightValue) => leftValue - rightValue);
 }
 
-export function buildFreq(nums: number[]): Uint16Array {
-  const freq = new Uint16Array(MAX_VALUE + 1);
-  for (const x of nums) freq[x]++;
-  return freq;
+/**
+ * Строит частотный вектор по значениям `1..300`.
+ *
+ * @param numbers Массив чисел из домена.
+ * @returns Uint16Array, где индекс равен значению числа.
+ */
+export function buildFreq(numbers: number[]): Uint16Array {
+  const frequencies = new Uint16Array(MAX_VALUE + 1);
+  for (const value of numbers) frequencies[value]++;
+  return frequencies;
 }
 
-export function expandFromFreq(freq: Uint16Array): number[] {
-  const out: number[] = [];
-  for (let v = MIN_VALUE; v <= MAX_VALUE; v++) {
-    for (let i = 0; i < freq[v]; i++) out.push(v);
+/**
+ * Разворачивает частотный вектор обратно в отсортированный массив.
+ *
+ * @param frequencies Частоты по индексам значений.
+ * @returns Отсортированный массив с сохранёнными кратностями.
+ */
+export function expandFromFreq(frequencies: Uint16Array): number[] {
+  const output: number[] = [];
+  for (let value = MIN_VALUE; value <= MAX_VALUE; value++) {
+    for (
+      let occurrenceIndex = 0;
+      occurrenceIndex < frequencies[value]!;
+      occurrenceIndex++
+    ) {
+      output.push(value);
+    }
   }
-  return out;
+  return output;
 }
 
-export function sameBag(a: number[], b: number[]): boolean {
-  if (a.length !== b.length) return false;
-  const fa = buildFreq(a);
-  const fb = buildFreq(b);
-  for (let v = MIN_VALUE; v <= MAX_VALUE; v++) {
-    if (fa[v] !== fb[v]) return false;
+/**
+ * Сравнивает два массива как bag, игнорируя порядок и сохраняя кратности.
+ *
+ * @param leftNumbers Первый массив.
+ * @param rightNumbers Второй массив.
+ * @returns `true`, если частоты всех значений совпадают.
+ */
+export function sameBag(leftNumbers: number[], rightNumbers: number[]): boolean {
+  if (leftNumbers.length !== rightNumbers.length) return false;
+  const leftFrequencies = buildFreq(leftNumbers);
+  const rightFrequencies = buildFreq(rightNumbers);
+  for (let value = MIN_VALUE; value <= MAX_VALUE; value++) {
+    if (leftFrequencies[value] !== rightFrequencies[value]) return false;
   }
   return true;
 }
 
-export function countNonZero(freq: Uint16Array): number {
-  let m = 0;
-  for (let v = MIN_VALUE; v <= MAX_VALUE; v++) if (freq[v] > 0) m++;
-  return m;
+/**
+ * Считает количество значений с ненулевой частотой.
+ *
+ * @param frequencies Частотный вектор.
+ * @returns Количество различных значений в bag.
+ */
+export function countNonZero(frequencies: Uint16Array): number {
+  let nonZeroCount = 0;
+  for (let value = MIN_VALUE; value <= MAX_VALUE; value++) {
+    if (frequencies[value] > 0) nonZeroCount++;
+  }
+  return nonZeroCount;
 }
 
-export function isAllUnique(freq: Uint16Array, n: number): boolean {
-  if (n === 0) return true;
-  for (let v = MIN_VALUE; v <= MAX_VALUE; v++) {
-    if (freq[v] > 1) return false;
+/**
+ * Проверяет, что каждое присутствующее значение встречается не более одного раза.
+ *
+ * @param frequencies Частотный вектор.
+ * @param totalCount Общее число элементов.
+ * @returns `true`, если bag является множеством без повторов.
+ */
+export function isAllUnique(
+  frequencies: Uint16Array,
+  totalCount: number,
+): boolean {
+  if (totalCount === 0) return true;
+  for (let value = MIN_VALUE; value <= MAX_VALUE; value++) {
+    if (frequencies[value] > 1) return false;
   }
   return true;
 }

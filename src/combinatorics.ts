@@ -1,36 +1,64 @@
-import { C } from "./binomial.js";
+import { binomialCoefficient } from "./binomial.js";
 
-/** Rank strictly increasing subset of size k from {1..universe}. */
+/**
+ * Вычисляет лексикографический rank строго возрастающего подмножества.
+ *
+ * @param sortedUnique Отсортированные уникальные значения.
+ * @param universe Размер домена `1..universe`.
+ * @returns Rank подмножества в диапазоне допустимых комбинаций.
+ */
 export function rankSubset(sortedUnique: number[], universe: number): bigint {
-  let r = 0n;
-  let prev = 0;
-  const n = sortedUnique.length;
-  for (let i = 0; i < n; i++) {
-    const v = sortedUnique[i]!;
-    for (let x = prev + 1; x < v; x++) {
-      r += C(universe - x, n - i - 1);
+  let rank = 0n;
+  let previousValue = 0;
+  const subsetSize = sortedUnique.length;
+  for (let itemIndex = 0; itemIndex < subsetSize; itemIndex++) {
+    const value = sortedUnique[itemIndex]!;
+    for (
+      let skippedValue = previousValue + 1;
+      skippedValue < value;
+      skippedValue++
+    ) {
+      rank += binomialCoefficient(
+        universe - skippedValue,
+        subsetSize - itemIndex - 1,
+      );
     }
-    prev = v;
+    previousValue = value;
   }
-  return r;
+  return rank;
 }
 
+/**
+ * Восстанавливает подмножество по лексикографическому rank.
+ *
+ * @param subsetSize Размер подмножества.
+ * @param rank Rank, полученный из {@link rankSubset}.
+ * @param universe Размер домена `1..universe`.
+ * @returns Отсортированное уникальное подмножество.
+ */
 export function unrankSubset(
-  k: number,
+  subsetSize: number,
   rank: bigint,
   universe: number,
 ): number[] {
   const result: number[] = [];
-  let r = rank;
-  let prev = 0;
-  for (let j = 0; j < k; j++) {
-    for (let v = prev + 1; v <= universe; v++) {
-      const c = C(universe - v, k - j - 1);
-      if (r >= c) {
-        r -= c;
+  let remainingRank = rank;
+  let previousValue = 0;
+  for (let itemIndex = 0; itemIndex < subsetSize; itemIndex++) {
+    for (
+      let candidateValue = previousValue + 1;
+      candidateValue <= universe;
+      candidateValue++
+    ) {
+      const skippedCount = binomialCoefficient(
+        universe - candidateValue,
+        subsetSize - itemIndex - 1,
+      );
+      if (remainingRank >= skippedCount) {
+        remainingRank -= skippedCount;
       } else {
-        result.push(v);
-        prev = v;
+        result.push(candidateValue);
+        previousValue = candidateValue;
         break;
       }
     }
