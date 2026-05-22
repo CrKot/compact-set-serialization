@@ -9,6 +9,7 @@ npm install
 npm test
 npm run typecheck
 npm run report   # artifacts/compression-report.md
+npm run check -- "[1,10,100,50,300]"
 ```
 
 ## API
@@ -21,6 +22,15 @@ const bag = [1, 10, 100, 50, 300];
 const compact = serialize(bag);
 const restored = deserialize(compact); // тот же bag (возможен sorted порядок)
 ```
+
+## CLI для своего массива
+
+```bash
+npm run check -- "[1,10,100,50,300]"
+npm run check -- 1,10,100,50,300
+```
+
+Команда печатает эталонную строку, компактную строку, восстановленный массив, `sameBag`, длины и `ratio`.
 
 ## Форматы (префикс ASCII)
 

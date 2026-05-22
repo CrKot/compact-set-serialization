@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "report": "tsx src/cli/report.ts"
+    "report": "tsx src/cli/report.ts",
+    "check": "tsx src/cli/check.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
