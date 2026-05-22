@@ -1,6 +1,12 @@
 # Implementation plan
 
-Пошаговый план реализации на TypeScript. Каждая фаза завершается проходящими тестами.
+План реализации на TypeScript. **Статус на 2026-05-22: реализовано и проверено.**
+
+Проверки:
+
+- `npm run typecheck` — проходит.
+- `npm test` — 35 тестов проходят.
+- `npm run report` — генерирует `artifacts/compression-report.md`; все strict-кейсы имеют `ratio >= 2`.
 
 Рабочие допущения (bag, строгая/короткая зона 2×): [risks-and-ambiguities.md](risks-and-ambiguities.md).
 
@@ -113,12 +119,17 @@ Unit-тесты: случайные байты, пустой массив, гр�
 
 ---
 
-## Phase 7 — опционально `RAW_RANK` (страховка)
+## Phase 7 — `MULTISET_RANK` fallback
 
-Файл `src/formats/rawRank.ts`:
+Файл `src/formats/multisetRankFormat.ts`:
 
 - универсальный rank/unrank multiset;
-- подключать, если Phase 4–6 не покрывают какой-то corner case в property-тестах.
+- подключён для `n <= 200`, где BigInt-ранжирование остаётся дешёвым и часто даёт лучший результат.
+
+Дополнительно реализованы:
+
+- `src/formats/singleValue.ts` — одно значение повторяется `n` раз;
+- `src/formats/sortedPacked.ts` — 9 бит на значение в отсортированном списке.
 
 ---
 
@@ -152,7 +163,7 @@ export function deserialize(s: string): number[];
 
 - именованные кейсы из [test-plan.md](test-plan.md).
 
-Файл `tests/golden-report.test.ts` или скрипт `src/cli/report.ts`:
+Скрипт `src/cli/report.ts`:
 
 - для каждого кейса: label, naive, compact, ratio, флаг `strict`;
 - `assert ratio >= 2` только при `strict`;
@@ -174,13 +185,11 @@ npm run report
 - invariant: `sameBag`;
 - invariant: ratio ≥ 2 (строгая зона).
 
-При падении — dump в `tests/failures/`.
-
 ---
 
 ## Phase 11 — README и сдача
 
-- README: форматы, запуск, таблица отчёта;
+- README: форматы, запуск, критерий ratio;
 - абзац: bag, не gzip, информационный предел для `short-5-asc` (ссылка на risks-and-ambiguities).
 
 ---
@@ -191,7 +200,7 @@ npm run report
 2. `FREQ_PACKED` dense (300×10 bit) — покрывает большие n и кейс 900.
 3. `COMBINATORIAL` — покрывает малый n без повторов.
 4. `serialize` фасад + отчёт.
-5. `RAW_RANK` только если property-тест падает.
+5. `MULTISET_RANK`, `SINGLE_VALUE`, `SORTED_PACKED` для улучшения коротких и средних кейсов.
 
 ---
 
@@ -203,14 +212,14 @@ npm run report
 |------|-----------|
 | Буквальное 2× на n=5 asc | Не strict; informational + README |
 | Ошибка unrank | Brute-force n≤8 |
-| Strict property падает | FREQ dense / RAW_RANK |
+| Strict property падает | FREQ dense / MULTISET_RANK |
 
 ---
 
 ## Definition of Done
 
-- [ ] `npm test` green
-- [ ] Все **strict**-кейсы: ratio ≥ 2
-- [ ] `short-5-asc`: round-trip, в отчёте
-- [ ] `compression-report.md` сгенерирован
-- [ ] README с инструкцией и оговорками ТЗ
+- [x] `npm test` green
+- [x] Все **strict**-кейсы: ratio ≥ 2
+- [x] `short-5-asc`: round-trip, в отчёте
+- [x] `compression-report.md` сгенерирован
+- [x] README с инструкцией и оговорками ТЗ

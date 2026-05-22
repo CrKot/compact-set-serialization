@@ -27,17 +27,18 @@ function canonicalize(nums: number[]): number[] {
 
 На практике один **универсальный** формат (частотный + арифметическое кодирование вручную) может быть достаточен; мультиформат снижает риск на краевых n.
 
-### Форматы (предлагаемые ID)
+### Форматы (фактические ID)
 
 | ID | Имя | Когда выигрывает |
 |----|-----|------------------|
-| `0x01` | `FREQ_PACKED` | Универсальный: вектор частот 300×variable |
-| `0x02` | `COMBINATORIAL` | Малый n, уникальные значения |
-| `0x03` | `BITSET_UNIQUE` | Уникальные, плотное подмножество, n ≤ ~80 |
-| `0x04` | `UNIFORM_COUNT` | Все 300 значений с одинаковой кратностью (кейс ×3) |
-| `0x05` | `RAW_RANK` | Универсальный rank всего bag через `bigint` |
+| `1` | `FREQ_PACKED` | Универсальный: sparse или dense вектор частот |
+| `2` | `COMBINATORIAL` | Уникальные значения, rank подмножества |
+| `4` | `UNIFORM_COUNT` | Все 300 значений с одинаковой кратностью (кейс ×3) |
+| `5` | `MULTISET_RANK` | Rank всего bag через `bigint`, используется для `n <= 200` |
+| `6` | `SINGLE_VALUE` | Одно значение повторяется `n` раз |
+| `7` | `SORTED_PACKED` | 9 бит на значение в отсортированном списке |
 
-Для сдачи достаточно реализовать **`FREQ_PACKED` + `COMBINATORIAL` + `UNIFORM_COUNT`**; `RAW_RANK` — страховка.
+Сериализация собирает все применимые кандидаты и выбирает самый короткий.
 
 ---
 
@@ -50,19 +51,20 @@ Payload:
 - `k` в 2 байтах (uint16, k ≤ 1000);
 - опционально битовая маска «какие из 300 присутствуют» — если всегда все 300, маска не нужна.
 
-Строка: `char(0x04)` + base94(2 байта k) ≈ **3–4 символа** при полном наборе.
+Строка: 1 символ формата + base64-like payload для 2 байт `k` = **5 символов** при полном наборе.
 Наивная: 900 чисел, минимум 900×1 + 899 запятых — тысячи символов.
 
 ---
 
-## Формат `BITSET_UNIQUE` (0x03)
+## Формат `SORTED_PACKED` (`7`)
 
-Только если все элементы **уникальны** (повторов нет).
+Отсортированный список значений кодируется по 9 бит на значение (`1..300` помещается в 9 бит).
+Формат полезен как простой универсальный кандидат на коротких и средних входах.
 
-300 бит = 37.5 байт → 38 байт → base94 ≈ **52 символа** + заголовок.
+## Формат `SINGLE_VALUE` (`6`)
 
-Выигрыш при n ≥ 40 против наивной (~2n символов).
-При **n = 5** наивная длина 9, битсет ~53 — **проигрыш**. Для малых n этот формат **не выбирать**.
+Если все элементы равны одному значению, кодируются только значение и `n`. Это закрывает
+короткие повторы вроде `300×5` и длинные однотипные массивы.
 
 ---
 
@@ -99,12 +101,12 @@ function unrankSubset(k: number, rank: bigint): number[] {
 
 `binomial(n,k)` для n≤300, k≤1000 — таблица или `bigint` с мемоизацией.
 
-Длина строки: `ceil(log94(rank_max))` символов.
+Длина строки: минимальное число байт для rank, затем base64-like ASCII по 3 байта → 4 символа.
 
-| k | log2(C(300,k)) | Символов base94 (оценка) | Наивная (худш.) |
+| k | log2(C(300,k)) | Символов ASCII (оценка) | Наивная (худш.) |
 |---|----------------|--------------------------|----------------|
-| 5 | ~37 бит | ~6 | 19 → нужно ≤9 ✓ |
-| 50 | ~250 бит | ~34 | ~199 → ≤99 ✓ |
+| 5 | ~37 бит | ~5–9 | 19 → нужно ≤9 ✓ |
+| 50 | ~250 бит | ~45 | ~199 → ≤99 ✓ |
 
 ---
 
@@ -136,7 +138,7 @@ for (const x of nums) freq[x]++;
 
 Если m близко к 300 (кейс 900), выгоднее **фиксированный** блок:
 
-- 300 × 10 бит = 3000 бит = 375 байт → base94 ≈ **405 символов**.
+- 300 × 10 бит = 3000 бит = 375 байт → base64-like payload **500 символов** + 1 символ формата.
 Наивная для 900 трёхзначных с запятыми: ~3900.
 405 < 1950 ✓ — с большим запасом.
 
@@ -146,7 +148,7 @@ for (const x of nums) freq[x]++;
 
 ```ts
 function bytesToAscii(bytes: Uint8Array): string {
-  // base-94: treat bytes as big integer or blockwise 6-bit/7-bit packing
+  // base64-like printable ASCII alphabet: A-Z a-z 0-9 + /
 }
 ```
 
@@ -154,7 +156,7 @@ function bytesToAscii(bytes: Uint8Array): string {
 
 ---
 
-## Формат `RAW_RANK` (0x05) — страховка
+## Формат `MULTISET_RANK` (`5`)
 
 Отсортированный bag длины n с повторами — ранжирование **мультимножеств**:
 
@@ -177,11 +179,11 @@ function rankMultiset(sorted: number[]): bigint {
 ```
 
 Точную формулу вывести при реализации (stars-and-bars / multiset combinadic).
-Длина rank для n=1000, 300 типов — порядка **8230 бит** → ~1100 символов base94 — всё ещё < 1999.
+Длина rank для n=1000, 300 типов — порядка **8230 бит** → ~1372 base64-like payload-символа — всё ещё < 1999.
 
 Для **n=5** rank ~41 бит → ~6 символов < 9.
 
-Этот формат **универсален**, но тяжелее в коде; имеет смысл как единственный, если не хочется нескольких веток.
+Этот формат **универсален**, но тяжелее в коде; в реализации подключается только для `n <= 200`.
 
 ---
 
@@ -208,7 +210,7 @@ function rankMultiset(sorted: number[]): bigint {
 
 В **строгой зоне**, если лучший кандидат не укладывается в `floor(naiveLen/2)`:
 
-1. Переключиться на `FREQ_PACKED` dense (300×10 бит) или `RAW_RANK`.
+1. Переключиться на `FREQ_PACKED` dense (300×10 бит) или `MULTISET_RANK`, если `n <= 200`.
 2. Если всё ещё не укладывается — `throw` (ошибка реализации, не ТЗ).
 
 В **короткой зоне** — вернуть самый короткий корректный вариант; `throw` только если `compactLen >= naiveLen`.
@@ -227,9 +229,11 @@ export function serialize(nums: number[]): string {
 
   const candidates = [
     encodeUniformIfApplicable(sorted),
+    encodeSingleValueIfApplicable(sorted),
     encodeCombinatorialIfUnique(sorted),
+    encodeSortedPacked(sorted),
     encodeFreqPacked(sorted),
-    encodeRawRank(sorted),
+    encodeMultisetRank(sorted),
   ].filter(Boolean) as string[];
 
   const best = candidates.reduce((a, b) => (a.length <= b.length ? a : b));
@@ -244,13 +248,15 @@ export function serialize(nums: number[]): string {
 
 ```ts
 export function deserialize(s: string): number[] {
-  const formatId = s.charCodeAt(0); // or s[0]
+  const formatId = s[0];
   const payload = asciiToBytes(s.slice(1));
   switch (formatId) {
-    case 0x31: return decodeUniform(payload);
-    case 0x32: return decodeCombinatorial(payload);
-    case 0x33: return decodeFreqPacked(payload);
-    case 0x35: return decodeRawRank(payload);
+    case '1': return decodeFreqPacked(payload);
+    case '2': return decodeCombinatorial(payload);
+    case '4': return decodeUniform(payload);
+    case '5': return decodeMultisetRank(payload);
+    case '6': return decodeSingleValue(payload);
+    case '7': return decodeSortedPacked(payload);
     default: throw new Error('Unknown format');
   }
 }

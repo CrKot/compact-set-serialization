@@ -98,7 +98,7 @@ export function assertCompression(
 |------|-----------|
 | Ошибка multiset rank/unrank | Brute-force round-trip для n ≤ 8; таблица `C(n,k)` |
 | Неверный выбор формата | Кандидаты + min length; fallback `FREQ_PACKED` dense |
-| ASCII overhead | Сравнить base-64 vs base-94; минимальный заголовок |
+| ASCII overhead | Используется base64-подобный печатный ASCII и минимальный 1-символьный заголовок |
 | `floor(naive/2)` off-by-one | Юнит-тесты на нечётную длину эталона |
 | Путаница bag vs set | Только `sameBag` через частоты |
 | Property на n=5 | Не гонять 10k тестов с n=5; порог n ≥ 50 |
